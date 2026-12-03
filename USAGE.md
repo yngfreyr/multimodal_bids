@@ -8,7 +8,18 @@ Run the five notebook cells or execute `python pipeline.py` from the repository 
 
 Use the notebook configuration cell or copy `config.example.json` to `config.local.json`. Set the input and output paths, and set `confirm_deidentified` to true only after checking authorization and de-identification. Relative paths in JSON configuration files resolve relative to the configuration file for `data_root` and `bids_root`, and relative to `data_root` for subject acquisition paths. Absolute paths are also supported.
 
-The `subjects` field is optional. Omit it (or use `null`) to discover `sub-*` directories using the layout in the README. To override the paths, supply a mapping keyed by BIDS subject label, for example:
+The `subjects` field is optional. Omit it (or use `null`) to discover `sub-*` directories using the layout below.
+
+```text
+raw_data/sub-01/
+├── MEG/recording.fif
+├── MRI/            # one T1w DICOM series
+└── PET/
+    ├── DICOM/      # one PET DICOM series
+    └── dose.json   # verified supplementary metadata
+```
+
+Install locally with `conda env create -f binder/environment.yml`, then `conda activate multimodal-bids` and `jupyter lab`. For command-line use, run `python pipeline.py --config config.local.json`. To override the paths, supply a mapping keyed by BIDS subject label, for example:
 
 ```json
 {

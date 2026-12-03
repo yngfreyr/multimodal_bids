@@ -65,11 +65,15 @@ class Pipeline:
             for p in (h.SOURCES,h.DOWNLOADS,h.STAGING,h.LOGS): p.mkdir(parents=True,exist_ok=True)
             safe_output(self.output,[h.WORK])
             self.source = h.prepare_sample()
-            self.records = discover(self.source, {'01':{'mri':'MRI','pet':'PET/DICOM','pet_metadata':'PET/dose.json'}}, line_freq=50)
+            self.records = discover(self.source, {'01': {
+                'meg': 'MEG/task-rest_meg.fif',
+                'mri': 'MRI', 'pet': 'PET/DICOM',
+                'pet_metadata': 'PET/dose.json',
+            }}, line_freq=50)
         else:
             self.source = Path(self.config['data_root']).expanduser().resolve(strict=True)
             self.records = discover(self.source,self.config.get('subjects'),self.config.get('task','rest'),self.config.get('line_freq'))
-            safe_output(self.output,[self.source]+[r[k] for r in self.records for k in ('meg','mri','pet','pet_metadata')])
+            safe_output(self.output,[self.source,h.WORK]+[r[k] for r in self.records for k in ('meg','mri','pet','pet_metadata')])
         # Verify one series per modality before any BIDS output is written.
         for r in self.records:
             self._check_series(r['mri'],'MR'); self._check_series(r['pet'],'PT')
@@ -137,6 +141,8 @@ class Pipeline:
                 with h.diagnostics(stem+'-meg'):
                     raw=h.mne.io.read_raw_fif(r['meg'],preload=False)
                     try:
+                        if len(raw.filenames) != 1:
+                            raise ValueError('Split MEG FIF recordings are outside the supported scope')
                         if self.mode == 'sample' and raw.n_times / raw.info['sfreq'] > 31:
                             raise ValueError('Expected the documented 30-second sample')
                         if raw.info['line_freq'] is None:
@@ -146,7 +152,7 @@ class Pipeline:
                         if self.mode=='sample':
                             date=raw.info['meas_date']; daysback=max(0,(date-datetime(1920,1,1,tzinfo=timezone.utc)).days) if date else 0
                         anon=None if daysback is None else {'daysback':int(daysback),'keep_his':False}
-                        bp=h.BIDSPath(subject=subject,task=r['task'],datatype='meg',root=self.output)
+                        bp=h.BIDSPath(subject=subject,task=r['task'],datatype='meg',suffix='meg',root=self.output)
                         h.write_raw_bids(raw,bp,format='FIF',anonymize=anon,overwrite=False)
                         check=h.read_raw_bids(bp)
                         try:
