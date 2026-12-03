@@ -27,6 +27,54 @@ def pet_metadata(path):
     return data
 
 
+def validation_counts(stdout):
+    """Count reported issue entries, never infer zero from an unreadable report."""
+    try:
+        data=json.loads(stdout)
+        if not isinstance(data,dict): return None
+        issues=data.get('issues')
+        # Schema validator reports a flat issue list (possibly wrapped).
+        if isinstance(issues,dict): issues=issues.get('issues')
+        if not isinstance(issues,list): return None
+        counts={'error':0,'warning':0,'ignore':0}
+        for issue in issues:
+            if not isinstance(issue,dict) or issue.get('severity') not in counts:
+                return None
+            counts[issue['severity']]+=1
+        return counts
+    except (ValueError,TypeError):
+        return None
+
+
+def dataset_summary(root):
+    """Describe converted files; do not infer compliance from this inventory."""
+    root = Path(root)
+    subjects = set()
+    modalities = set()
+    for sub in root.glob('sub-*'):
+        if not sub.is_dir():
+            continue
+        for folder, label, pattern in (
+            ('meg', 'MEG', '*_meg.fif'),
+            ('anat', 'MRI', '*_T1w.nii*'),
+            ('pet', 'PET', '*_pet.nii*'),
+        ):
+            if any(p.is_file() and p.name.endswith(('.fif', '.nii', '.nii.gz'))
+                   for p in (sub / folder).glob(pattern)):
+                subjects.add(sub.name)
+                modalities.add(label)
+    try:
+        version = json.loads((root / 'dataset_description.json').read_text(encoding='utf-8')).get('BIDSVersion')
+        if not isinstance(version, str) or not version.strip():
+            version = 'unknown'
+    except (OSError, ValueError, AttributeError):
+        version = 'unknown'
+    return {'subjects': len(subjects),
+            'modalities': [m for m in ('MEG', 'MRI', 'PET') if m in modalities],
+            'bids_version_declared': version,
+            'validator_version_pinned': VALIDATOR.rsplit('@', 1)[-1]}
+
+
 class Pipeline:
     def __init__(self, config):
         import bids_helpers as h
@@ -207,32 +255,45 @@ class Pipeline:
 
     def validate(self, export=False):
         if not self.converted: raise RuntimeError('Complete conversion first')
-        p=subprocess.run(['deno','run','-ERWN',VALIDATOR,str(self.output)],text=True,capture_output=True,
-                         env={**os.environ, 'NO_COLOR':'1'})
-        report=self.logdir/'bids-validator.log'; report.write_text(p.stdout+'\n'+p.stderr,encoding='utf-8')
-        self.validator_status=p.returncode
+        if export and self.mode=='local':
+            raise ValueError('Automatic ZIP export disabled for local data; review privacy and validation first')
+        command=['deno','run','-ERWN',VALIDATOR,'--format','json_pp',str(self.output)]
+        try:
+            p=subprocess.run(command,text=True,capture_output=True,
+                             env={**os.environ, 'NO_COLOR':'1'})
+        except OSError as exc:
+            p=subprocess.CompletedProcess(command,1,'',str(exc))
+        report=self.logdir/'bids-validator.log'
+        report.write_text(p.stdout+'\n'+p.stderr,encoding='utf-8')
+        counts=validation_counts(p.stdout)
+        passed=p.returncode==0 and counts is not None and counts['error']==0
+        status=0 if passed else (p.returncode or 1)
+        self.validator_status=status
         self.manifest['validator_exit_code']=p.returncode
-        self.manifest['status']='validator_exit_0' if p.returncode==0 else 'validation_unsuccessful'
+        self.manifest['validation_issue_counts']=counts
+        summary=dataset_summary(self.output)
+        self.manifest['validation_dataset_summary']=summary
+        self.manifest['status']='validator_exit_0' if passed else 'validation_unsuccessful'
         self._save_manifest()
-        print('BIDS validation:', 'PASS (review any warnings)' if p.returncode==0 else 'NOT PASSED (validation errors or execution failure)')
-        print(f'Validator: {VALIDATOR} | exit code: {p.returncode}')
-        print('\n' + p.stdout.strip())
-        if p.stderr.strip():
-            print('\nValidator diagnostics:\n' + p.stderr.strip())
+        if counts is None:
+            print('BIDS validation: NOT VERIFIED | Report unavailable or unreadable')
+        else:
+            label='PASS' if passed else 'NOT PASSED'
+            print(f"BIDS validation: {label} | Errors: {counts['error']} | Warnings: {counts['warning']}")
+        print(f"Subjects: {summary['subjects']} | Modalities: {', '.join(summary['modalities']) or 'none detected'}")
+        print(f"BIDS (declared): {summary['bids_version_declared']} | Validator (pinned): {summary['validator_version_pinned']}")
         archive=None
-        if export:
-            if self.mode=='local': raise ValueError('Automatic ZIP export disabled for local data; review privacy and validation first')
-            if p.returncode==0:
-                archive=Path(shutil.make_archive(str(self.logdir/'bids_dataset'),'zip',root_dir=self.output.parent,base_dir=self.output.name))
-            else: print('ZIP export skipped: validation did not succeed')
-        return p.returncode,report,archive
+        if export and passed:
+            archive=Path(shutil.make_archive(str(self.logdir/'bids_dataset'),'zip',root_dir=self.output.parent,base_dir=self.output.name))
+        return status,report,archive
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config',type=Path,help='JSON configuration file; omit for sample mode')
     args=parser.parse_args(); pipe=Pipeline(load_config(args.config) if args.config else {'mode':'sample'})
-    pipe.prepare(); pipe.convert(); pipe.show(); status,_,_=pipe.validate()
+    pipe.prepare(); pipe.convert(); pipe.show(); status,report,_=pipe.validate()
+    print(f"Full validation report: {report}")
     return 0 if status==0 else 1
 
 if __name__=='__main__': raise SystemExit(main())

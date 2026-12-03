@@ -42,7 +42,7 @@ Only group acquisitions under one subject if they actually belong to that partic
 - DICOM series membership and modality are checked; a series check does not prove that the scan is T1w or that the series is complete. Confirm those before conversion.
 - Source directories are not modified in local mode. Choose a new or empty output directory outside the source tree. On failure, partial output is retained for inspection; use a different output directory to rerun.
 - Conversion is not defacing, comprehensive anonymization, spatial registration or scientific quality control. The local mode assumes authorized, de-identified inputs, including headers and metadata; logs and run manifests may contain sensitive filenames and metadata. Keep them private.
-- The validator report and exit code must be reviewed. Validation is not a guarantee of correct metadata or scientific validity. Local automatic ZIP export is disabled. Sample ZIP export occurs only after a successful validator exit.
+- The notebook shows the validation status and counts of reported issue entries, with a link to the full JSON output and diagnostics in the saved log. Review warnings even if validation passes. If the report cannot be parsed, validation is not verified and export is disabled. Local outputs outside the Jupyter server root may need to be opened directly from disk. Validation is not a guarantee of correct metadata or scientific validity. Local automatic ZIP export is disabled. Sample ZIP export occurs only after a successful validator exit.
 
 ## Reproducibility
 
