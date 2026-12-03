@@ -20,6 +20,6 @@ Run locally with authorized, de-identified data. Set `mode="local"` and specify 
 
 ## Reproducibility
 
-Core software versions are pinned, with automated provenance tracking and BIDS validation. The sample is a composite demonstration subject. See [REFERENCES.md](REFERENCES.md).
+Core software versions are pinned. Provenance is recorded automatically and BIDS validation results are displayed in the notebook. The sample is a composite demonstration subject. See [REFERENCES.md](REFERENCES.md).
 
 **Status:** End-to-end conversion and validation pending verification.

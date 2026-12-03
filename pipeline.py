@@ -1,6 +1,6 @@
 """Run the same conversion workflow in Jupyter or from the command line."""
 from pathlib import Path
-import argparse, hashlib, json, shutil, subprocess, sys, platform, tempfile
+import argparse, hashlib, json, os, shutil, subprocess, sys, platform, tempfile
 from datetime import datetime, timezone
 from importlib.metadata import distributions
 from configuration import discover, safe_output, load_config
@@ -207,13 +207,18 @@ class Pipeline:
 
     def validate(self, export=False):
         if not self.converted: raise RuntimeError('Complete conversion first')
-        p=subprocess.run(['deno','run','-ERWN',VALIDATOR,str(self.output)],text=True,capture_output=True)
+        p=subprocess.run(['deno','run','-ERWN',VALIDATOR,str(self.output)],text=True,capture_output=True,
+                         env={**os.environ, 'NO_COLOR':'1'})
         report=self.logdir/'bids-validator.log'; report.write_text(p.stdout+'\n'+p.stderr,encoding='utf-8')
         self.validator_status=p.returncode
         self.manifest['validator_exit_code']=p.returncode
         self.manifest['status']='validator_exit_0' if p.returncode==0 else 'validation_unsuccessful'
         self._save_manifest()
-        print('Validator exit:',p.returncode,'— inspect report for errors/warnings:',report)
+        print('BIDS validation:', 'PASS (review any warnings)' if p.returncode==0 else 'NOT PASSED (validation errors or execution failure)')
+        print(f'Validator: {VALIDATOR} | exit code: {p.returncode}')
+        print('\n' + p.stdout.strip())
+        if p.stderr.strip():
+            print('\nValidator diagnostics:\n' + p.stderr.strip())
         archive=None
         if export:
             if self.mode=='local': raise ValueError('Automatic ZIP export disabled for local data; review privacy and validation first')
