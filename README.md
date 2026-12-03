@@ -1,37 +1,44 @@
-# Multimodal MEG, MRI and PET → BIDS
+# Multimodal neuroimaging data conversion to BIDS
 
-A single Jupyter notebook using established open-source converters: MNE-BIDS, dcm2niix and PET2BIDS. Includes official BIDS Validator CLI and ZIP export, plus actual before/after directory trees for each modality and the complete dataset.
+[![Launch Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/yngfreyr/multimodal_bids/main?labpath=multimodal_bids.ipynb)
 
-## Launch on Binder
+A reproducible example workflow for organizing magnetoencephalography (MEG), magnetic resonance imaging (MRI) and positron emission tomography (PET) data according to the Brain Imaging Data Structure (BIDS). The notebook illustrates the source and converted directory structures, using established conversion tools and the BIDS Validator.
 
-1. Create a public GitHub repository (suggested name `multimodal-bids-binder`).
-2. Upload the **contents** of this folder, including `binder/environment.yml` at that exact path. Commit to `main`.
-3. Go to [mybinder.org](https://mybinder.org/), paste the repository URL, select `main`, enter `multimodal_bids.ipynb` in the path field, and launch.
+## Quick start
 
-Reusable URL template (replace `YOUR-USERNAME` with your GitHub username):
+Launch Binder, open `multimodal_bids.ipynb` and run the five cells in order. Public sample data are downloaded automatically (~134 MB compressed).
 
-```text
-https://mybinder.org/v2/gh/YOUR-USERNAME/multimodal-bids-binder/main?labpath=multimodal_bids.ipynb
-```
+| Modality | Input | Converter |
+|---|---|---|
+| MEG | FIF | [MNE-BIDS](https://mne.tools/mne-bids/stable/) |
+| MRI | T1w DICOM series | [dcm2niix](https://github.com/rordenlab/dcm2niix) |
+| PET | DICOM series and metadata JSON | [PET2BIDS](https://github.com/openneuropet/PET2BIDS) |
 
-Open the notebook and run cells in order in a fresh repository. If switching from the previous three-subject version, move the previous `bids_dataset/` directory elsewhere first. If MRI series identification is ambiguous, review the table and set `T1_INDEX`. Export the converted dataset before ending the Binder session. Binder instances are ephemeral. No private clinical data should be uploaded to a public Binder instance.
+## Use your own data
 
-## Run locally
+Run locally (not on public Binder). Clone the repository, then create and activate the environment:
 
 ```bash
 conda env create -f binder/environment.yml
 conda activate multimodal-bids
-jupyter lab multimodal_bids.ipynb
+jupyter lab
 ```
 
-## Sources and scope
+In the notebook setup cell, set `mode` to `local`, enter `data_root` and a new or empty `bids_root`, and confirm that the data are authorized and de-identified. The default input layout is:
 
-Public teaching archives from [University of Oldenburg](https://ancplaboldenburg.github.io/bids_manager_documentation/start/sample-data/), including [OpenNeuro PET phantom data](https://doi.org/10.70883/RGN3768). About 134 MB compressed. The two archives are downloaded at runtime and retained in `work/downloads/` (including original licence and attribution documents). Only the single 30-second MEG FIF, one complete T1w series and one PET DICOM series plus its dose JSON are extracted to `work/source/selected_raw/`. Other acquisitions are not extracted. MRI selection scans headers directly within the ZIP. Directory trees abbreviate long DICOM file lists; no actual slices are removed. Optional visualization reads one slice per image. Real MEG and MRI recordings and a PET phantom are intentionally grouped under one fictional composite teaching identifier (`sub-01`), containing `meg/`, `anat/` and `pet/`. This is a format demonstration only, not a real matched multimodal participant. The participant table and dataset README explicitly document the composite nature of the data. A successful validator run does not establish that the modalities belong to the same individual. Only resting-state MEG, T1w MRI and PET imaging are converted; blood curves, ECAT, fMRI, DWI and other acquisitions are omitted. MRI is not defaced. Do not treat this as a paired dataset or a clinical production pipeline.
+```text
+raw_data/sub-01/
+├── MEG/recording.fif
+├── MRI/            # one T1w DICOM series
+└── PET/
+    ├── DICOM/      # one PET DICOM series
+    └── dose.json   # verified acquisition/tracer metadata
+```
 
-## Verification status
+Each `sub-*` directory is discovered automatically. For other layouts, copy [config.example.json](config.example.json) to `config.local.json` and specify acquisition paths per subject. Run without Jupyter using `python pipeline.py --config config.local.json`. See [usage and scope](USAGE.md).
 
-Notebook schema and Python syntax checked. Actual source downloads, environment solve, conversion and BIDS validation have **not** been run in the authoring environment. The source download URLs were obtained from the official sample page but archive bytes were not accessible during authoring. The notebook stops on ambiguous inputs and reports validator failures. Dependencies have compatible-range specifications, not a fully locked or tested environment. Validate before relying on any outputs.
+## Reproducibility and attribution
 
-## References and attribution
+Each run records input SHA-256 checksums, software versions, conversion logs and validation output outside the BIDS dataset. Core converter versions are pinned; this is not a full platform-specific environment lock. The sample combines unrelated MEG, MRI and phantom PET acquisitions under one fictional identifier, not a matched participant. MRI is not defaced. Review source data-use terms before redistribution. See [references and data attribution](REFERENCES.md).
 
-See [REFERENCES.md](REFERENCES.md) for scholarly citations, documentation, and source-data attribution. The notebook also includes these references and copies them into the exported BIDS README. The PET dataset DOI landing page and original archive licence files were not independently accessible during authoring; verify full upstream attribution and redistribution terms before sharing converted images.
+**Status:** Earlier Binder setup, download, selection and MEG conversion succeeded. The revised pipeline, PET conversion and final validation still require end-to-end testing.

@@ -9,13 +9,13 @@ dependencies:
   - pandas
   - scipy
   - matplotlib-base
-  - nibabel
-  - pydicom
+  - nibabel=5.5.0
+  - pydicom=3.0.2
   - requests
   - dcm2niix>=1.0.20220720
   - deno>=2
   - pip
   - pip:
-      - mne>=1.8,<2
-      - mne-bids>=0.16,<1
-      - pypet2bids
+      - mne==1.13.2
+      - mne-bids==0.20.0
+      - pypet2bids==1.6.0

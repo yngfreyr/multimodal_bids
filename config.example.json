@@ -1,0 +1,10 @@
+{
+  "mode": "local",
+  "data_root": "/path/to/raw_data",
+  "bids_root": "/path/to/bids_output",
+  "dataset_name": "Multimodal neuroimaging",
+  "confirm_deidentified": false,
+  "task": "rest",
+  "line_freq": null,
+  "subjects": null
+}
