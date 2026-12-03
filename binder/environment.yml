@@ -1,0 +1,21 @@
+name: multimodal-bids
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - jupyterlab=4
+  - ipykernel
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib-base
+  - nibabel
+  - pydicom
+  - requests
+  - dcm2niix>=1.0.20220720
+  - deno>=2
+  - pip
+  - pip:
+      - mne>=1.8,<2
+      - mne-bids>=0.16,<1
+      - pypet2bids
